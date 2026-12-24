@@ -195,7 +195,7 @@ alter table public.exams alter column stage            set default 'other';
 alter table public.exams alter column subject          set default '';
 alter table public.exams alter column kind             set default 'practice';
 alter table public.exams alter column total_marks      set default 0;
-alter table public.exams alter column negative_marking set default 0;
+alter table public.exams alter column negative_marking set default false;
 alter table public.exams alter column published        set default false;
 alter table public.exams alter column sort_order       set default 0;
 -- duration_minutes keeps its > 0 check; app always sends a value.
