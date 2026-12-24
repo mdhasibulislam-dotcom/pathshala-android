@@ -9,7 +9,7 @@ Frontend-first project. Kotlin + Jetpack Compose, single activity, manual state 
 
 ## Demo notes
 - Login is demo only (any valid-looking email/phone + 4+ char password, or OTP button)
-- Video player is a UI demo — no real streaming, and no external link/channel/branding is shown to students; the link field exists only in Admin → Add Class (masked)
+- Video player is a UI demo — no real streaming, and no external link/channel/branding is shown to students; the link field exists only in Admin → Add Class (masked). Every demo video class carries the owner's long video (https://youtu.be/Lx_aDB_ezfU) as its `videoUrl` in the data layer only (`DEMO_VIDEO_URL` in Data.kt) — never rendered on the student side
 - Payment is a demo bKash/Nagad flow (sender number + TrxID) with pending state; admin approve unlocks by student/course ID, reject frees the student to resubmit with a reason shown
 - MCQ exam (including practice) has a real countdown timer with auto-submit, answer palette, score = correct answers, computed result + explanations + computed demo merit rank
 - Admin entry: Login screen or Profile → "Admin Panel (demo)" — demo only, must be role-gated/removed before release
