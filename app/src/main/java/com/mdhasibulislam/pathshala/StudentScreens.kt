@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         content = content
     )
 }
@@ -53,8 +53,7 @@ fun LoginScreen(state: AppState) {
             pass.length < 4 -> error = "পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে"
             else -> {
                 error = null
-                if (signup && name.isNotBlank()) state.userName = name.trim()
-                state.screen = "home"
+                state.startSession(if (signup) name.trim() else "হাসিবুল ইসলাম")
                 state.message = if (signup) "অ্যাকাউন্ট তৈরি হয়েছে (demo)" else "স্বাগতম, ${state.userName} (demo login)"
             }
         }
@@ -99,7 +98,10 @@ fun LoginScreen(state: AppState) {
         }
         Spacer(Modifier.height(18.dp))
         Text("Admin Panel (demo)", color = Faint, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.CenterHorizontally).clickable { state.screen = "adminDashboard" }.padding(8.dp))
+            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+                .clickable { state.navigate("adminDashboard") }.padding(horizontal = 12.dp, vertical = 14.dp))
+        Text("Demo entry — release build-এ admin role login ছাড়া ঢোকা যাবে না",
+            color = Faint, fontSize = 11.5.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 
     if (otpDialog) {
@@ -115,7 +117,7 @@ fun LoginScreen(state: AppState) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (otp.length >= 4) { otpDialog = false; state.screen = "home"; state.message = "OTP login সফল (demo)" }
+                    if (otp.length >= 4) { otpDialog = false; state.startSession("হাসিবুল ইসলাম"); state.message = "OTP login সফল (demo)" }
                     else state.message = "৪ সংখ্যার OTP দাও"
                 }) { Text("যাচাই করো", color = Green, fontWeight = FontWeight.Bold) }
             },
@@ -135,6 +137,21 @@ fun LoginScreen(state: AppState) {
 // ---------- Home ----------
 @Composable
 fun HomeScreen(state: AppState) {
+    // Derived from data: live class = isLive-flagged item; continue =
+    // in-progress enrolled class first, else first incomplete enrolled class.
+    val liveItem = state.classes.firstOrNull { it.isLive && it.type == ClassType.VIDEO }
+    val liveCourse = liveItem?.let { state.course(it.courseId) }
+    val enrolledVideos = state.classes.filter {
+        it.type == ClassType.VIDEO && state.isEnrolled(it.courseId) &&
+            !state.completedClasses.contains(it.id)
+    }
+    val continueItem = enrolledVideos.firstOrNull {
+        val pos = state.playbackPositions[it.id] ?: 0f
+        pos > 0f && (it.durationSec <= 0 || pos < it.durationSec)
+    } ?: enrolledVideos.firstOrNull()
+    val continueCourse = continueItem?.let { state.course(it.courseId) }
+    val nextExam = demoExams.firstOrNull { it.kind == ExamKind.LIVE }
+        ?: demoExams.firstOrNull { it.kind == ExamKind.UPCOMING }
     ScreenColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Logo(40)
@@ -144,44 +161,55 @@ fun HomeScreen(state: AppState) {
                 Text(state.userName, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Ink)
             }
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
-                    .clickable { state.screen = "notices" },
+                Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
+                    .clickable { state.navigate("notices") },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.Notifications, "Notices", tint = Ink, modifier = Modifier.size(19.dp))
-                Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp).clip(CircleShape).background(Red))
+                if (demoNotices.any { !state.readNotices.contains(it.id) })
+                    Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(8.dp).clip(CircleShape).background(Red))
             }
         }
         Spacer(Modifier.height(16.dp))
         SearchField(state.courseQuery, { state.courseQuery = it }, "কোর্স বা ক্লাস খুঁজো")
         if (state.courseQuery.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            GhostBtn("“${state.courseQuery}” খুঁজো", Modifier.fillMaxWidth()) { state.screen = "courses" }
+            GhostBtn("“${state.courseQuery}” খুঁজো", Modifier.fillMaxWidth()) { state.openCourses(state.courseQuery) }
         }
         Spacer(Modifier.height(16.dp))
+        if (liveItem != null && liveCourse != null) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Green).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Pill("LIVE", Red, Color.White)
                 Spacer(Modifier.width(8.dp))
-                Text("আজ রাত ৯টা", color = Color.White.copy(alpha = 0.85f), fontSize = 12.5.sp)
+                Text(liveItem.liveScheduleLabel.ifBlank { "লাইভ ক্লাস" }, color = Color.White.copy(alpha = 0.85f), fontSize = 12.5.sp)
             }
-            Text("ভেক্টর — লাইভ ক্লাস ও MCQ প্র্যাকটিস", color = Color.White, fontSize = 18.sp,
+            Text(liveItem.title, color = Color.White, fontSize = 18.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-            Text("পদার্থবিজ্ঞান · ভর্তি ব্যাচ ২০২৭", color = Color.White.copy(alpha = 0.85f), fontSize = 12.5.sp,
+            Text("${liveCourse.title} · ${liveItem.chapter}", color = Color.White.copy(alpha = 0.85f), fontSize = 12.5.sp,
                 modifier = Modifier.padding(top = 3.dp))
             Box(
                 Modifier.fillMaxWidth().padding(top = 13.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)
                     .clickable {
-                        state.selectedCourseId = 1; state.selectedClassId = 4; state.screen = "player"
-                        state.message = "Demo player — আসল live class backend-এর সঙ্গে আসবে"
-                    }.padding(vertical = 10.dp),
+                        if (state.canAccess(liveItem)) {
+                            state.selectedCourseId = liveItem.courseId; state.selectedClassId = liveItem.id
+                            state.navigate("player")
+                            state.message = "Demo player — আসল live class backend-এর সঙ্গে আসবে"
+                        } else {
+                            state.selectedCourseId = liveItem.courseId
+                            state.navigate("courseDetails")
+                            state.message = "Live class-এ যোগ দিতে আগে এই কোর্সে এনরোল করো"
+                        }
+                    }.padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) { Text("ক্লাসে যোগ দাও", color = Green, fontWeight = FontWeight.Bold, fontSize = 14.5.sp) }
         }
+        }
         Spacer(Modifier.height(19.dp))
-        SectionHead("যেখানে থেমেছিলে", "সব দেখো") { state.screen = "myCourses" }
+        if (continueItem != null && continueCourse != null) {
+        SectionHead("যেখানে থেমেছিলে", "সব দেখো") { state.replace("myCourses") }
         CardBox(Modifier.fillMaxWidth(), onClick = {
-            state.selectedCourseId = 1; state.selectedClassId = 4; state.screen = "player"
+            state.selectedCourseId = continueItem.courseId; state.selectedClassId = continueItem.id; state.navigate("player")
         }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(86.dp, 58.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF123B31)),
@@ -190,34 +218,38 @@ fun HomeScreen(state: AppState) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("নিউটনীয় বলবিদ্যা — ক্লাস ৪", fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink)
-                    Text("১২ মিনিট বাকি · পদার্থবিজ্ঞান", fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
+                    Text(continueItem.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink)
+                    val totalSec = if (continueItem.durationSec > 0) continueItem.durationSec else 50 * 60
+                    val watchedSec = (state.playbackPositions[continueItem.id] ?: 0f).toInt()
+                    val remainMin = ((totalSec - watchedSec).coerceAtLeast(0) + 59) / 60
+                    Text("${bnNum(remainMin)} মিনিট বাকি · ${continueCourse.shortName}", fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             Spacer(Modifier.height(12.dp))
-            ProgressBar(0.68f, Modifier.fillMaxWidth())
+            ProgressBar(state.progressOf(continueItem.courseId) / 100f, Modifier.fillMaxWidth())
+        }
         }
         Spacer(Modifier.height(19.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("আগামী পরীক্ষা", fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-            Pill("কাল সকাল ১০টা", AmberBg, Amber)
+            Pill(nextExam?.scheduleLabel?.ifBlank { "শীঘ্রই" } ?: "শীঘ্রই", AmberBg, Amber)
         }
         Spacer(Modifier.height(11.dp))
-        CardBox(Modifier.fillMaxWidth(), onClick = { state.screen = "exams" }) {
+        CardBox(Modifier.fillMaxWidth(), onClick = { state.replace("exams") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBox(Icons.Filled.Description)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("গুণগত রসায়ন — মডেল টেস্ট ২", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
-                    Text("১০ MCQ · ১০ মিনিট · নেগেটিভ -০.২৫", fontSize = 12.5.sp, color = Muted)
+                    Text(nextExam?.title ?: "পরীক্ষা", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
+                    Text("${bnNum(nextExam?.totalMarks ?: 0)} MCQ · ${bnNum(nextExam?.durationMinutes ?: 0)} মিনিট · ব্যাখ্যাসহ", fontSize = 12.5.sp, color = Muted)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Faint)
             }
         }
         Spacer(Modifier.height(19.dp))
-        SectionHead("জনপ্রিয় কোর্স", "সব কোর্স") { state.screen = "courses" }
+        SectionHead("জনপ্রিয় কোর্স", "সব কোর্স") { state.openCourses() }
         state.courses.filter { it.published }.take(2).forEach { course ->
-            CourseCard(course) { state.selectedCourseId = course.id; state.screen = "courseDetails" }
+            CourseCard(state, course) { state.selectedCourseId = course.id; state.navigate("courseDetails") }
             Spacer(Modifier.height(14.dp))
         }
         Spacer(Modifier.height(8.dp))
@@ -225,16 +257,16 @@ fun HomeScreen(state: AppState) {
 }
 
 @Composable
-fun CourseCard(course: Course, onClick: () -> Unit) {
+fun CourseCard(state: AppState, course: Course, onClick: () -> Unit) {
     CardBox(Modifier.fillMaxWidth(), onClick = onClick) {
-        Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).background(course.color).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).background(courseColor(course)).padding(12.dp)) {
             Pill(course.tag, Color.White.copy(alpha = 0.92f), Ink)
             Text(course.shortName, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.BottomEnd))
         }
         Text(course.title, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Ink,
             modifier = Modifier.padding(top = 11.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("${course.teacher} · ${bnNum(course.totalClasses)} ক্লাস · ${bnNum(course.totalExams)} পরীক্ষা",
+        Text("${course.teacher} · ${bnNum(state.classCount(course.id))} ক্লাস · ${bnNum(state.examCount(course.id))} পরীক্ষা",
             fontSize = 13.5.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
         Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             if (course.price == 0) Text("ফ্রি", color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -255,9 +287,8 @@ fun CourseCard(course: Course, onClick: () -> Unit) {
 // ---------- Course list ----------
 @Composable
 fun CourseListScreen(state: AppState) {
-    val categories = listOf("সব", "ভর্তি", "HSC", "SSC", "ফ্রি")
     val filtered = state.courses.filter { it.published }
-        .filter { state.courseCategory == "সব" || it.category == state.courseCategory }
+        .filter { state.courseCategory == null || it.category == state.courseCategory }
         .filter {
             state.courseQuery.isBlank() ||
                 it.title.contains(state.courseQuery, true) ||
@@ -265,11 +296,14 @@ fun CourseListScreen(state: AppState) {
                 it.shortName.contains(state.courseQuery, true)
         }
     ScreenColumn {
-        TopBar("সব কোর্স", onBack = { state.screen = "home" })
+        TopBar("সব কোর্স", onBack = { state.courseQuery = ""; state.courseCategory = null; state.goBack("home") })
         SearchField(state.courseQuery, { state.courseQuery = it }, "কোর্স বা শিক্ষক খুঁজো")
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            categories.forEach { c -> Chip(c, state.courseCategory == c) { state.courseCategory = c } }
+        ChipRow {
+            Chip("সব", state.courseCategory == null) { state.courseCategory = null }
+            CourseCategory.entries.forEach { c ->
+                Chip(c.label, state.courseCategory == c) { state.courseCategory = c }
+            }
         }
         Spacer(Modifier.height(16.dp))
         if (filtered.isEmpty()) {
@@ -277,25 +311,26 @@ fun CourseListScreen(state: AppState) {
                 Text("কোনো কোর্স পাওয়া যায়নি", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
                 Text("অন্য নামে খুঁজে দেখো, অথবা category বদলাও।", color = Muted, fontSize = 13.5.sp, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(12.dp))
-                GhostBtn("সব কোর্স দেখাও", Modifier.fillMaxWidth()) { state.courseQuery = ""; state.courseCategory = "সব" }
+                GhostBtn("সব কোর্স দেখাও", Modifier.fillMaxWidth()) { state.courseQuery = ""; state.courseCategory = null }
             }
         } else {
             filtered.forEach { course ->
-                CourseCard(course) { state.selectedCourseId = course.id; state.screen = "courseDetails" }
+                CourseCard(state, course) { state.selectedCourseId = course.id; state.navigate("courseDetails") }
                 Spacer(Modifier.height(14.dp))
             }
         }
         CardBox(Modifier.fillMaxWidth(), onClick = {
-            state.selectedCourseId = 1; state.selectedClassId = 4; state.screen = "player"
+            state.selectedCourseId = "course-vector-free"; state.selectedClassId = "cls-vector-1"
+            state.navigate("player")
         }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBox(Icons.Filled.PlayArrow)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("আজকের ফ্রি ক্লাস", fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink)
-                    Text("ভেক্টর · রাত ৯টা · সবার জন্য উন্মুক্ত", fontSize = 12.5.sp, color = Muted)
+                    Text("ভেক্টর · ফ্রি সিরিজের প্রথম ক্লাস · সবার জন্য উন্মুক্ত", fontSize = 12.5.sp, color = Muted)
                 }
-                Pill("LIVE", Red, Color.White)
+                Pill("FREE", Green, Color.White)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -307,20 +342,22 @@ fun CourseListScreen(state: AppState) {
 fun CourseDetailsScreen(state: AppState) {
     val course = state.course(state.selectedCourseId)
     var checkout by remember { mutableStateOf(false) }
-    var method by remember { mutableStateOf("bKash") }
+    var method by remember { mutableStateOf(PaymentMethod.BKASH) }
+    var sender by remember { mutableStateOf("") }
     var trx by remember { mutableStateOf("") }
     var trxError by remember { mutableStateOf<String?>(null) }
-    val enrolled = state.enrolled.contains(course.id)
-    val pending = state.pendingEnroll.contains(course.id)
+    val enrolled = state.isEnrolled(course.id)
+    val pending = state.hasPendingPayment(course.id)
+    val rejected = if (!enrolled && !pending) state.latestRejectedPayment(course.id) else null
 
     ScreenColumn {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(course.color).padding(18.dp)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(courseColor(course)).padding(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.14f))
-                        .clickable { state.screen = "courses" },
+                    Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.14f))
+                        .clickable { state.goBack("courses") },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(18.dp)) }
                 Spacer(Modifier.weight(1f))
@@ -331,8 +368,8 @@ fun CourseDetailsScreen(state: AppState) {
             Text("${course.teacher} · ঢাকা বিশ্ববিদ্যালয়", color = Color.White.copy(alpha = 0.85f),
                 fontSize = 12.5.sp, modifier = Modifier.padding(top = 7.dp))
             Row(Modifier.padding(top = 15.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("▶ ${bnNum(course.totalClasses)} ক্লাস", color = Color.White, fontSize = 13.sp)
-                Text("▤ ${bnNum(course.totalExams)} পরীক্ষা", color = Color.White, fontSize = 13.sp)
+                Text("▶ ${bnNum(state.classCount(course.id))} ক্লাস", color = Color.White, fontSize = 13.sp)
+                Text("▤ ${bnNum(state.examCount(course.id))} পরীক্ষা", color = Color.White, fontSize = 13.sp)
                 Text("★ ${course.rating}", color = Color(0xFFFFD98A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -350,7 +387,7 @@ fun CourseDetailsScreen(state: AppState) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text(course.expiry, color = Muted, fontSize = 12.5.sp)
+            Text(course.validityLabel, color = Muted, fontSize = 12.5.sp)
         }
         Spacer(Modifier.height(17.dp))
         Text("কোর্সে যা যা পাবে", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -378,7 +415,7 @@ fun CourseDetailsScreen(state: AppState) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 10.dp)
                     .clickable {
-                        if (enrolled) state.screen = "classList"
+                        if (enrolled) state.navigate("classList")
                         else state.message = "অধ্যায় দেখতে আগে এনরোল করো"
                     },
                 verticalAlignment = Alignment.CenterVertically
@@ -391,19 +428,33 @@ fun CourseDetailsScreen(state: AppState) {
             }
             HorizontalDivider(color = Color(0xFFEEF2F0))
         }
+        rejected?.let {
+            Spacer(Modifier.height(16.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFFDECEA)).padding(13.dp)
+            ) {
+                Text("আগের পেমেন্টটি Reject হয়েছে", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Red)
+                Text(it.rejectReason ?: "TrxID বা amount মেলেনি। সঠিক তথ্য দিয়ে আবার জমা দাও।",
+                    fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GhostBtn("ফ্রি ক্লাস দেখো", Modifier.weight(1f)) {
-                state.selectedClassId = state.classes.firstOrNull { it.courseId == course.id }?.id ?: 4
-                state.screen = "player"
+                val preview = state.classes.firstOrNull { it.courseId == course.id && it.isFreePreview }
+                if (preview != null) {
+                    state.selectedClassId = preview.id
+                    state.navigate(if (preview.type == ClassType.PDF) "pdf" else "player")
+                } else state.message = "এই কোর্সে ফ্রি preview ক্লাস নেই"
             }
             when {
-                enrolled -> PrimaryBtn("ক্লাসে যাও ›", Modifier.weight(1.2f)) { state.screen = "classList" }
+                enrolled -> PrimaryBtn("ক্লাসে যাও ›", Modifier.weight(1.2f)) { state.navigate("classList") }
                 pending -> PrimaryBtn("পেমেন্ট যাচাই চলছে…", Modifier.weight(1.2f)) {
                     state.message = "Admin যাচাই করলেই কোর্স খুলে যাবে (demo)"
                 }
                 course.price == 0 -> PrimaryBtn("ফ্রি এনরোল করো", Modifier.weight(1.2f)) {
-                    state.enrolled.add(course.id); state.message = "এনরোল সম্পন্ন (demo)"; state.screen = "classList"
+                    if (!state.enrolled.contains(course.id)) state.enrolled.add(course.id); state.message = "এনরোল সম্পন্ন (demo)"; state.navigate("classList")
                 }
                 else -> PrimaryBtn("এনরোল করো", Modifier.weight(1.2f)) { checkout = true }
             }
@@ -423,33 +474,47 @@ fun CourseDetailsScreen(state: AppState) {
                     Text("নিচের নম্বরে Send Money করে Transaction ID (TrxID) বসাও। Admin যাচাই করলেই কোর্স খুলে যাবে।",
                         color = Muted, fontSize = 13.5.sp)
                     Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("bKash", method == "bKash") { method = "bKash" }
-                        Chip("Nagad", method == "Nagad") { method = "Nagad" }
+                    ChipRow {
+                        PaymentMethod.entries.forEach { m ->
+                            Chip(m.label, method == m) { method = m }
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     CardBox(Modifier.fillMaxWidth()) {
-                        Text("$method নম্বর (demo)", fontSize = 12.5.sp, color = Muted)
+                        Text("${method.label} নম্বর (demo)", fontSize = 12.5.sp, color = Muted)
                         Text("01XXXXXXXXX", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
                     }
                     Spacer(Modifier.height(14.dp))
-                    Field("Transaction ID (TrxID)", trx, { trx = it.uppercase() }, "যেমন: BKX8H2K9LM")
+                    Field("যে নম্বর থেকে পাঠিয়েছো", sender,
+                        { sender = asciiDigits(it).take(11) }, "01XXXXXXXXX", keyboard = KeyboardType.Phone)
+                    Spacer(Modifier.height(14.dp))
+                    Field("Transaction ID (TrxID)", trx, { trx = it.uppercase().filter { c -> c.isLetterOrDigit() } }, "যেমন: BKX8H2K9LM")
                     trxError?.let { Text(it, color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     when {
+                        sender.length != 11 || !sender.startsWith("01") ->
+                            trxError = "সঠিক ১১ সংখ্যার মোবাইল নম্বর দাও (01 দিয়ে শুরু)"
                         trx.trim().length < 6 -> trxError = "সঠিক TrxID দাও (কমপক্ষে ৬ অক্ষর)"
                         state.payments.any { it.trxId.equals(trx.trim(), true) } ->
                             trxError = "এই TrxID আগেই ব্যবহার হয়েছে"
                         else -> {
                             state.payments.add(0, Payment(
-                                (state.payments.maxOfOrNull { it.id } ?: 0) + 1,
-                                state.userName, course.title, method, trx.trim(), course.price, "Pending"
+                                id = "pay-" + System.currentTimeMillis(),
+                                studentId = state.userId,
+                                studentName = state.userName,
+                                courseId = course.id,
+                                courseTitle = course.title,
+                                method = method,
+                                senderNumber = sender,
+                                trxId = trx.trim(),
+                                amount = course.price,
+                                status = PaymentStatus.PENDING
                             ))
-                            state.pendingEnroll.add(course.id)
                             checkout = false
+                            sender = ""; trx = ""; trxError = null
                             state.message = "পেমেন্ট জমা হয়েছে — Admin যাচাইয়ের অপেক্ষায় (demo)"
                         }
                     }
@@ -463,7 +528,7 @@ fun CourseDetailsScreen(state: AppState) {
 // ---------- My courses ----------
 @Composable
 fun MyCoursesScreen(state: AppState) {
-    val mine = state.courses.filter { state.enrolled.contains(it.id) }
+    val mine = state.courses.filter { state.isEnrolled(it.id) }
     ScreenColumn {
         Text("আমার কোর্স", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
         Text("${bnNum(mine.size)}টি কোর্সে এনরোল করা আছে", fontSize = 13.5.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
@@ -472,20 +537,20 @@ fun MyCoursesScreen(state: AppState) {
             CardBox(Modifier.fillMaxWidth()) {
                 Text("এখনো কোনো কোর্সে এনরোল করোনি", fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
                 Spacer(Modifier.height(12.dp))
-                PrimaryBtn("কোর্স দেখো", Modifier.fillMaxWidth()) { state.screen = "courses" }
+                PrimaryBtn("কোর্স দেখো", Modifier.fillMaxWidth()) { state.openCourses() }
             }
         }
         mine.forEach { course ->
             val p = state.progressOf(course.id)
             CardBox(Modifier.fillMaxWidth(), onClick = {
-                state.selectedCourseId = course.id; state.screen = "classList"
+                state.selectedCourseId = course.id; state.navigate("classList")
             }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Thumb(course.shortName, course.color, 64, 64, 14)
+                    Thumb(course.shortName, courseColor(course), 64, 64, 14)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(course.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink, maxLines = 2)
-                        Text(course.expiry, fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
+                        Text(course.validityLabel, fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
                 Spacer(Modifier.height(13.dp))
@@ -495,18 +560,18 @@ fun MyCoursesScreen(state: AppState) {
                     Text("${bnNum(p)}%", color = Green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${bnNum(course.totalClasses * p / 100)}/${bnNum(course.totalClasses)} ক্লাস শেষ",
+                    Text("${bnNum(state.classes.count { it.courseId == course.id && state.completedClasses.contains(it.id) })}/${bnNum(state.classCount(course.id))} ক্লাস শেষ",
                         fontSize = 12.5.sp, color = Muted, modifier = Modifier.weight(1f))
                     Text("চালিয়ে যাও ›", color = Green, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(14.dp))
         }
-        CardBox(Modifier.fillMaxWidth(), onClick = { state.screen = "courses" }) {
+        CardBox(Modifier.fillMaxWidth(), onClick = { state.openCourses() }) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("নতুন কোর্স খুঁজছো?", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
                 Text("ভর্তি ও HSC-র সব ব্যাচ এক জায়গায়", fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(vertical = 6.dp))
-                Chip("কোর্স দেখো", true) { state.screen = "courses" }
+                Chip("কোর্স দেখো", true) { state.openCourses() }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -520,7 +585,7 @@ fun ClassListScreen(state: AppState) {
     val items = state.classes.filter { it.courseId == course.id }
     val p = state.progressOf(course.id)
     ScreenColumn {
-        TopBar(course.title, onBack = { state.screen = "myCourses" })
+        TopBar(course.title, onBack = { state.goBack("myCourses") })
         Row(verticalAlignment = Alignment.CenterVertically) {
             ProgressBar(p / 100f, Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
@@ -542,15 +607,29 @@ fun ClassListScreen(state: AppState) {
             Spacer(Modifier.height(6.dp))
             chapterItems.forEach { item ->
                 val done = state.completedClasses.contains(item.id)
+                val accessible = state.canAccess(item)
                 Row(
-                    Modifier.fillMaxWidth().clickable {
-                        state.selectedClassId = item.id
-                        state.screen = when (item.type) { "pdf" -> "pdf"; "exam" -> "mcq"; else -> "player" }
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
+                        if (!accessible) {
+                            state.message = "এই ক্লাসটি এনরোল করা student-দের জন্য — ফ্রি preview ক্লাসটি সবার জন্য খোলা"
+                        } else {
+                            state.selectedClassId = item.id
+                            when (item.type) {
+                                ClassType.PDF -> state.navigate("pdf")
+                                ClassType.EXAM -> state.startExam(item.title, ExamKind.LIVE, item.durationSec / 60, item.questionCount)
+                                ClassType.VIDEO -> state.navigate("player")
+                            }
+                        }
                     }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconBox(
-                        when (item.type) { "pdf" -> Icons.Filled.Description; "exam" -> Icons.Filled.TrackChanges; else -> Icons.Filled.PlayArrow },
+                        when {
+                            !accessible -> Icons.Filled.Lock
+                            item.type == ClassType.PDF -> Icons.Filled.Description
+                            item.type == ClassType.EXAM -> Icons.Filled.TrackChanges
+                            else -> Icons.Filled.PlayArrow
+                        },
                         bg = if (done) SoftGreen else Color(0xFFEEF1F0),
                         fg = if (done) Green else Color(0xFF44534C)
                     )
@@ -558,7 +637,7 @@ fun ClassListScreen(state: AppState) {
                     Column(Modifier.weight(1f)) {
                         Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp,
                             color = if (done) Faint else Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(item.duration, fontSize = 12.5.sp, color = Muted)
+                        Text(item.durationLabel + if (item.isFreePreview && !state.isEnrolled(course.id)) " · ফ্রি preview" else "", fontSize = 12.5.sp, color = Muted)
                     }
                     if (done) Icon(Icons.Filled.Check, "Done", tint = Green, modifier = Modifier.size(19.dp))
                     else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Faint, modifier = Modifier.size(17.dp))

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 private fun AdminColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         content = content
     )
 }
@@ -46,18 +47,18 @@ private fun StatCard(value: String, label: String, sub: String, modifier: Modifi
 // ---------- Admin dashboard ----------
 @Composable
 fun AdminDashboardScreen(state: AppState) {
-    val pending = state.payments.count { it.status == "Pending" }
+    val pending = state.payments.count { it.status == PaymentStatus.PENDING }
     AdminColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Logo(38)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("পাঠশালা Admin", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
-                Text("বৃহস্পতিবার, ২৪ ডিসেম্বর", fontSize = 12.5.sp, color = Muted)
+                Text(todayLabelBn(), fontSize = 12.5.sp, color = Muted)
             }
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
-                    .clickable { state.screen = "adminPayments" },
+                Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
+                    .clickable { state.switchTab("adminPayments") },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.Notifications, "Alerts", tint = Ink, modifier = Modifier.size(19.dp))
@@ -66,14 +67,14 @@ fun AdminDashboardScreen(state: AppState) {
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("১২,৪৮০", "মোট শিক্ষার্থী", "▲ এই সপ্তাহে +৩১২", Modifier.weight(1f))
-            StatCard("৳৪.৮ লাখ", "এই মাসের আয়", "▲ আগের মাসের চেয়ে ১৮%", Modifier.weight(1f))
+            StatCard("১২,৪৮০", "মোট শিক্ষার্থী (demo)", "▲ এই সপ্তাহে +৩১২", Modifier.weight(1f))
+            StatCard("৳৪.৮ লাখ", "এই মাসের আয় (demo)", "▲ আগের মাসের চেয়ে ১৮%", Modifier.weight(1f))
         }
         Spacer(Modifier.height(13.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 .border(1.dp, Color(0xFFF0DDB8), RoundedCornerShape(18.dp))
-                .background(Color(0xFFFFFBF2)).clickable { state.screen = "adminPayments" }.padding(14.dp)
+                .background(Color(0xFFFFFBF2)).clickable { state.switchTab("adminPayments") }.padding(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBox(Icons.Filled.AccountBalanceWallet, bg = AmberBg, fg = Amber)
@@ -115,11 +116,11 @@ fun AdminDashboardScreen(state: AppState) {
         )
         acts.forEach { (icon, t, d) ->
             Row(
-                Modifier.fillMaxWidth().clickable {
-                    state.screen = when (t) {
-                        acts[0].second -> "adminAddClass"
-                        acts[1].second -> "adminQuestions"
-                        else -> "adminStudents"
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
+                    when (t) {
+                        acts[0].second -> state.navigate("adminAddClass")
+                        acts[1].second -> state.navigate("adminQuestions")
+                        else -> state.switchTab("adminStudents")
                     }
                 }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -136,7 +137,7 @@ fun AdminDashboardScreen(state: AppState) {
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryBtn("+ নতুন ক্লাস", Modifier.weight(1f)) { state.screen = "adminAddClass" }
+            PrimaryBtn("+ নতুন ক্লাস", Modifier.weight(1f)) { state.navigate("adminAddClass") }
             GhostBtn("Notice পাঠাও", Modifier.weight(1f)) {
                 state.message = "Push notice backend (FCM) চালু হলে যাবে — demo-তে বন্ধ"
             }
@@ -152,7 +153,7 @@ fun AdminCoursesScreen(state: AppState) {
     var title by remember { mutableStateOf("") }
     var teacher by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("ভর্তি") }
+    var category by remember { mutableStateOf(CourseCategory.ADMISSION) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AdminColumn {
@@ -167,12 +168,12 @@ fun AdminCoursesScreen(state: AppState) {
         state.courses.forEach { course ->
             CardBox(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Thumb(course.shortName, course.color, 56, 56, 13)
+                    Thumb(course.shortName, courseColor(course), 56, 56, 13)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(course.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${course.teacher} · ${bnNum(course.totalClasses)} ক্লাস · ${bnMoney(course.price)}",
+                        Text("${course.teacher} · ${bnNum(state.classCount(course.id))} ক্লাস · ${bnMoney(course.price)}",
                             fontSize = 12.5.sp, color = Muted, modifier = Modifier.padding(top = 2.dp))
                     }
                     Pill(if (course.published) "Published" else "Draft",
@@ -182,7 +183,7 @@ fun AdminCoursesScreen(state: AppState) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GhostBtn("ক্লাস যোগ করো", Modifier.weight(1f)) {
-                        state.selectedCourseId = course.id; state.screen = "adminAddClass"
+                        state.selectedCourseId = course.id; state.navigate("adminAddClass")
                     }
                     GhostBtn(if (course.published) "Draft করো" else "Publish করো", Modifier.weight(1f)) {
                         val i = state.courses.indexOfFirst { it.id == course.id }
@@ -211,9 +212,9 @@ fun AdminCoursesScreen(state: AppState) {
                     Spacer(Modifier.height(12.dp))
                     Text("Category", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF44534C))
                     Spacer(Modifier.height(7.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("ভর্তি", "HSC", "SSC", "ফ্রি").forEach { c ->
-                            Chip(c, category == c) { category = c }
+                    ChipRow {
+                        CourseCategory.entries.forEach { c ->
+                            Chip(c.label, category == c) { category = c }
                         }
                     }
                     error?.let { Text(it, color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp)) }
@@ -225,13 +226,19 @@ fun AdminCoursesScreen(state: AppState) {
                     when {
                         title.trim().length < 4 -> error = "কোর্সের নাম দাও"
                         teacher.trim().length < 3 -> error = "শিক্ষকের নাম দাও"
-                        category != "ফ্রি" && (p == null || p <= 0) -> error = "সঠিক মূল্য দাও"
+                        category != CourseCategory.FREE && (p == null || p <= 0) -> error = "সঠিক মূল্য দাও"
                         else -> {
-                            val newId = (state.courses.maxOfOrNull { it.id } ?: 0) + 1
                             state.courses.add(Course(
-                                newId, title.trim(), teacher.trim(), category, category,
-                                if (category == "ফ্রি") 0 else p!!, if (category == "ফ্রি") 0 else (p!! * 5 / 3),
-                                0, 0, "5.0", GreenDark, title.trim().take(6), "মেয়াদ: ১ বছর", published = false
+                                id = "course-" + System.currentTimeMillis(),
+                                title = title.trim(),
+                                teacher = teacher.trim(),
+                                category = category,
+                                price = if (category == CourseCategory.FREE) 0 else p!!,
+                                oldPrice = if (category == CourseCategory.FREE) 0 else (p!! * 5 / 3),
+                                rating = 5.0,
+                                shortName = title.trim().substringBefore(" ").ifBlank { title.trim() },
+                                validityLabel = "মেয়াদ: ১ বছর",
+                                published = false
                             ))
                             addDialog = false; title = ""; teacher = ""; price = ""; error = null
                             state.message = "কোর্স তৈরি হয়েছে (Draft) — Publish করলে student-রা দেখবে"
@@ -247,26 +254,34 @@ fun AdminCoursesScreen(state: AppState) {
 // ---------- Admin add class ----------
 @Composable
 fun AdminAddClassScreen(state: AppState) {
-    var courseId by remember { mutableStateOf(state.selectedCourseId) }
-    var chapter by remember { mutableStateOf("অধ্যায় ৩ · নিউটনীয় বলবিদ্যা") }
-    var title by remember { mutableStateOf("") }
-    var duration by remember { mutableStateOf("") }
+    var courseId by rememberSaveable { mutableStateOf(state.selectedCourseId) }
+    var chapter by rememberSaveable { mutableStateOf("অধ্যায় ৩ · নিউটনীয় বলবিদ্যা") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var duration by rememberSaveable { mutableStateOf("") }
+    // Plain remember on purpose: the source link must not be written
+    // into the saved-state Bundle (masking is visual only).
     var link by remember { mutableStateOf("") }
     var showLink by remember { mutableStateOf(false) }
-    var type by remember { mutableStateOf("video") }
+    var type by rememberSaveable { mutableStateOf(ClassType.VIDEO) }
+    var freePreview by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun validUrl(raw: String): Boolean {
+        val u = raw.trim()
+        if (u.contains(" ") || u.contains("\n")) return false
+        val host = u.removePrefix("https://").removePrefix("http://")
+        if (host == u) return false
+        val domain = host.substringBefore("/").substringBefore("?")
+        return domain.contains(".") && domain.length >= 4 && !domain.startsWith(".") && !domain.endsWith(".")
+    }
+
     AdminColumn {
-        TopBar("নতুন ক্লাস যোগ করো", onBack = { state.screen = "adminMore" })
+        TopBar("নতুন ক্লাস যোগ করো", onBack = { state.goBack("adminMore") })
         Text("কোর্স", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF44534C))
         Spacer(Modifier.height(7.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.courses.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { c ->
-                        Chip(c.shortName, courseId == c.id) { courseId = c.id }
-                    }
-                }
+        ChipRow {
+            state.courses.forEach { c ->
+                Chip(c.shortName, courseId == c.id) { courseId = c.id }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -276,46 +291,97 @@ fun AdminAddClassScreen(state: AppState) {
         Spacer(Modifier.height(14.dp))
         Text("ধরন", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF44534C))
         Spacer(Modifier.height(7.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Video class", type == "video") { type = "video" }
-            Chip("PDF sheet", type == "pdf") { type = "pdf" }
-            Chip("MCQ test", type == "exam") { type = "exam" }
+        ChipRow {
+            Chip("Video class", type == ClassType.VIDEO) { type = ClassType.VIDEO }
+            Chip("PDF sheet", type == ClassType.PDF) { type = ClassType.PDF }
+            Chip("MCQ test", type == ClassType.EXAM) { type = ClassType.EXAM }
         }
         Spacer(Modifier.height(14.dp))
-        Field(if (type == "pdf") "পৃষ্ঠা সংখ্যা" else "সময়কাল", duration, { duration = it },
-            if (type == "pdf") "PDF · ১০ পৃষ্ঠা" else "৫০ মিনিট")
-        Spacer(Modifier.height(14.dp))
         Field(
-            "Video link (শুধু Admin দেখবে)", link, { link = it },
-            "link এখানে বসাও", password = true, showPassword = showLink,
-            onTogglePassword = { showLink = !showLink }, keyboard = KeyboardType.Uri
+            when (type) {
+                ClassType.PDF -> "পৃষ্ঠা সংখ্যা"
+                ClassType.EXAM -> "প্রশ্ন সংখ্যা ও সময় (মিনিট)"
+                ClassType.VIDEO -> "সময়কাল (মিনিট)"
+            },
+            duration, { duration = it },
+            when (type) {
+                ClassType.PDF -> "যেমন: ১০"
+                ClassType.EXAM -> "যেমন: ১০ প্রশ্ন, ১০ মিনিট"
+                ClassType.VIDEO -> "যেমন: ৫০"
+            }
         )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(SoftBg).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Filled.Lock, null, tint = Green, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(9.dp))
-            Text("Student-রা এই link বা channel-এর নাম দেখতে পাবে না। Backend চালু হলে link database-এ থাকবে, student শুধু player-এ ক্লাস দেখবে।",
-                fontSize = 12.5.sp, color = Muted, lineHeight = 18.sp)
+        if (type != ClassType.EXAM) {
+            Spacer(Modifier.height(14.dp))
+            Field(
+                if (type == ClassType.PDF) "PDF link (শুধু Admin দেখবে)" else "Video link (শুধু Admin দেখবে)",
+                link, { link = it },
+                "https://… link এখানে বসাও", password = true, showPassword = showLink,
+                onTogglePassword = { showLink = !showLink }, keyboard = KeyboardType.Uri
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(SoftBg).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Lock, null, tint = Green, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(9.dp))
+                Text("Student-রা এই link বা channel-এর নাম দেখতে পাবে না। Backend চালু হলে link database-এ থাকবে, student শুধু player-এ ক্লাস দেখবে।",
+                    fontSize = 12.5.sp, color = Muted, lineHeight = 18.sp)
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+            Text("MCQ test-এর প্রশ্ন Question Bank থেকে আসবে — এখানে link লাগবে না।",
+                fontSize = 12.5.sp, color = Muted)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ফ্রি preview ক্লাস", fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink)
+                Text("চালু থাকলে এনরোল ছাড়াই সবাই এই ক্লাস দেখতে পারবে",
+                    fontSize = 12.5.sp, color = Muted)
+            }
+            Switch(
+                checked = freePreview,
+                onCheckedChange = { freePreview = it },
+                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Green)
+            )
         }
         error?.let { Text(it, color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp)) }
         Spacer(Modifier.height(18.dp))
         PrimaryBtn("ক্লাস Save করো", Modifier.fillMaxWidth()) {
+            val numbers = duration.map { c ->
+                when {
+                    c.isDigit() -> c
+                    c in '০'..'৯' -> '0' + (c - '০')
+                    else -> ' '
+                }
+            }.joinToString("").split(Regex("\\s+")).filter { it.isNotEmpty() }
+                .mapNotNull { it.toIntOrNull() }
             when {
                 title.trim().length < 4 -> error = "ক্লাসের শিরোনাম দাও"
                 chapter.trim().length < 3 -> error = "অধ্যায়ের নাম দাও"
-                type == "video" && link.trim().length < 8 -> error = "Video link বসাও (demo-তে যেকোনো link চলবে)"
+                type == ClassType.VIDEO && !validUrl(link) ->
+                    error = "সঠিক Video link বসাও (https:// দিয়ে শুরু হতে হবে)"
+                type == ClassType.PDF && link.isNotBlank() && !validUrl(link) ->
+                    error = "সঠিক PDF link বসাও (https:// দিয়ে শুরু হতে হবে)"
                 else -> {
-                    val newId = (state.classes.maxOfOrNull { it.id } ?: 0) + 1
+                    val minutes = numbers.getOrNull(if (type == ClassType.EXAM) 1 else 0) ?: 50
                     state.classes.add(ClassItem(
-                        newId, courseId, chapter.trim(), title.trim(),
-                        duration.ifBlank { if (type == "pdf") "PDF" else "৫০ মিনিট" }, type,
-                        state.course(courseId).teacher
+                        id = "cls-" + System.currentTimeMillis(),
+                        courseId = courseId,
+                        chapter = chapter.trim(),
+                        title = title.trim(),
+                        type = type,
+                        teacher = state.course(courseId).teacher,
+                        durationSec = if (type == ClassType.PDF) 0 else minutes * 60,
+                        pageCount = if (type == ClassType.PDF) (numbers.firstOrNull() ?: 10) else 0,
+                        questionCount = if (type == ClassType.EXAM) (numbers.firstOrNull() ?: 10) else 0,
+                        isFreePreview = freePreview,
+                        videoUrl = if (type == ClassType.VIDEO) link.trim() else null,
+                        pdfUrl = if (type == ClassType.PDF) link.trim().ifBlank { null } else null
                     ))
                     state.selectedCourseId = courseId
-                    title = ""; link = ""; error = null
+                    title = ""; link = ""; duration = ""; freePreview = false; error = null
                     state.message = "ক্লাস যোগ হয়েছে — student side-এ class list-এ দেখা যাবে (demo)"
                 }
             }
@@ -323,18 +389,26 @@ fun AdminAddClassScreen(state: AppState) {
         Spacer(Modifier.height(20.dp))
         Text("সাম্প্রতিক যোগ করা ক্লাস", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, color = Ink)
         state.classes.takeLast(4).reversed().forEach { item ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 IconBox(when (item.type) {
-                    "pdf" -> Icons.Filled.Description; "exam" -> Icons.Filled.TrackChanges; else -> Icons.Filled.PlayArrow
+                    ClassType.PDF -> Icons.Filled.Description
+                    ClassType.EXAM -> Icons.Filled.TrackChanges
+                    ClassType.VIDEO -> Icons.Filled.PlayArrow
                 })
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${state.course(item.courseId).shortName} · ${item.chapter}", fontSize = 12.5.sp, color = Muted,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${state.course(item.courseId).shortName} · ${item.chapter}" +
+                        if (item.videoUrl != null || item.pdfUrl != null) " · link save আছে (লুকানো)" else "",
+                        fontSize = 12.5.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Pill(item.type, SoftGreen, Green)
+                if (item.isFreePreview) {
+                    Pill("FREE", Green, Color.White)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Pill(item.type.label, SoftGreen, Green)
             }
             HorizontalDivider(color = Color(0xFFEEF2F0))
         }
@@ -348,7 +422,7 @@ fun AdminStudentsScreen(state: AppState) {
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Student?>(null) }
     val filtered = state.students.filter {
-        query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) || it.course.contains(query, true)
+        query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) || it.courseTitle.contains(query, true)
     }
     AdminColumn {
         Text("শিক্ষার্থী", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -371,7 +445,7 @@ fun AdminStudentsScreen(state: AppState) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(student.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
-                        Text("${student.id} · ${student.course}", fontSize = 12.5.sp, color = Muted,
+                        Text("${student.id} · ${student.courseTitle}", fontSize = 12.5.sp, color = Muted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Pill(if (student.access) "Active" else "Blocked",
@@ -396,7 +470,7 @@ fun AdminStudentsScreen(state: AppState) {
             title = { Text(student.name) },
             text = {
                 Column {
-                    Text("ID: ${student.id}\nমোবাইল: ${student.phone}\nকোর্স: ${student.course}\nProgress: ${bnNum(student.progress)}%\nDevice: ১টি (demo)",
+                    Text("ID: ${student.id}\nমোবাইল: ${student.phone}\nকোর্স: ${student.courseTitle}\nProgress: ${bnNum(student.progress)}%\nDevice: ১টি (demo)",
                         color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
                     Spacer(Modifier.height(14.dp))
                     GhostBtn("Device reset করো", Modifier.fillMaxWidth()) {
@@ -426,17 +500,18 @@ fun AdminStudentsScreen(state: AppState) {
 // ---------- Admin payments ----------
 @Composable
 fun AdminPaymentsScreen(state: AppState) {
-    var filter by remember { mutableStateOf("Pending") }
-    val filtered = state.payments.filter { filter == "সব" || it.status == filter }
+    var filter by rememberSaveable { mutableStateOf<PaymentStatus?>(PaymentStatus.PENDING) }
+    val filtered = state.payments.filter { filter == null || it.status == filter }
     AdminColumn {
         Text("পেমেন্ট যাচাই", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text("${bnNum(state.payments.count { it.status == "Pending" })}টি যাচাইয়ের অপেক্ষায়",
+        Text("${bnNum(state.payments.count { it.status == PaymentStatus.PENDING })}টি যাচাইয়ের অপেক্ষায়",
             fontSize = 13.5.sp, color = Muted, modifier = Modifier.padding(top = 3.dp))
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Pending", "Approved", "Rejected", "সব").forEach { f ->
-                Chip(f, filter == f) { filter = f }
-            }
+        ChipRow {
+            Chip("Pending", filter == PaymentStatus.PENDING) { filter = PaymentStatus.PENDING }
+            Chip("Approved", filter == PaymentStatus.APPROVED) { filter = PaymentStatus.APPROVED }
+            Chip("Rejected", filter == PaymentStatus.REJECTED) { filter = PaymentStatus.REJECTED }
+            Chip("সব", filter == null) { filter = null }
         }
         Spacer(Modifier.height(14.dp))
         if (filtered.isEmpty()) {
@@ -449,43 +524,62 @@ fun AdminPaymentsScreen(state: AppState) {
             CardBox(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBox(Icons.Filled.AccountBalanceWallet,
-                        bg = if (payment.method == "bKash") Color(0xFFFDE7F1) else Color(0xFFFFEDE3),
-                        fg = if (payment.method == "bKash") Color(0xFFD6336C) else Color(0xFFE8590C))
+                        bg = if (payment.method == PaymentMethod.BKASH) Color(0xFFFDE7F1) else Color(0xFFFFEDE3),
+                        fg = if (payment.method == PaymentMethod.BKASH) Color(0xFFD6336C) else Color(0xFFE8590C))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(payment.student, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
-                        Text(payment.course, fontSize = 12.5.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(payment.studentName, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Ink)
+                        Text(payment.courseTitle, fontSize = 12.5.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(bnMoney(payment.amount), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Green)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(payment.method, Color(0xFFEEF1F0), Muted)
+                    Pill(payment.method.label, Color(0xFFEEF1F0), Muted)
                     Spacer(Modifier.width(8.dp))
-                    Text("TrxID: ${payment.trxId}", fontSize = 13.sp, color = Muted, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Pill(payment.status,
-                        when (payment.status) { "Approved" -> SoftGreen; "Rejected" -> Color(0xFFFDECEA); else -> AmberBg },
-                        when (payment.status) { "Approved" -> Green; "Rejected" -> Red; else -> Amber })
+                    Column(Modifier.weight(1f)) {
+                        Text("TrxID: ${payment.trxId}", fontSize = 13.sp, color = Muted, fontWeight = FontWeight.Bold)
+                        Text("পাঠিয়েছে: ${payment.senderNumber} · ${payment.studentId}",
+                            fontSize = 12.sp, color = Faint)
+                    }
+                    Pill(payment.status.label,
+                        when (payment.status) {
+                            PaymentStatus.APPROVED -> SoftGreen
+                            PaymentStatus.REJECTED -> Color(0xFFFDECEA)
+                            PaymentStatus.PENDING -> AmberBg
+                        },
+                        when (payment.status) {
+                            PaymentStatus.APPROVED -> Green
+                            PaymentStatus.REJECTED -> Red
+                            PaymentStatus.PENDING -> Amber
+                        })
                 }
-                if (payment.status == "Pending") {
+                if (payment.status == PaymentStatus.REJECTED && payment.rejectReason != null) {
+                    Text(payment.rejectReason, fontSize = 12.5.sp, color = Red,
+                        modifier = Modifier.padding(top = 8.dp))
+                }
+                if (payment.status == PaymentStatus.PENDING) {
                     Spacer(Modifier.height(13.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GhostBtn("Reject", Modifier.weight(1f)) {
                             val i = state.payments.indexOfFirst { it.id == payment.id }
-                            if (i >= 0) state.payments[i] = payment.copy(status = "Rejected")
-                            state.message = "পেমেন্ট Reject হলো — student-কে জানানো হবে (demo)"
+                            if (i >= 0) state.payments[i] = payment.copy(
+                                status = PaymentStatus.REJECTED,
+                                rejectReason = "TrxID বা amount যাচাইয়ে মেলেনি। সঠিক তথ্য দিয়ে আবার জমা দাও।"
+                            )
+                            // Pending state is derived from payments, so rejecting
+                            // immediately frees the student to resubmit.
+                            state.message = "পেমেন্ট Reject হলো — student আবার জমা দিতে পারবে (demo)"
                         }
                         PrimaryBtn("Approve", Modifier.weight(1f)) {
                             val i = state.payments.indexOfFirst { it.id == payment.id }
-                            if (i >= 0) state.payments[i] = payment.copy(status = "Approved")
-                            // If this was the demo student's own pending enrollment, unlock it.
-                            val course = state.courses.firstOrNull { it.title == payment.course }
-                            if (course != null && payment.student == state.userName) {
-                                if (!state.enrolled.contains(course.id)) state.enrolled.add(course.id)
-                                state.pendingEnroll.remove(course.id)
-                            }
-                            state.message = "Approve হয়েছে — ${payment.student}-এর কোর্স খুলে গেছে (demo)"
+                            if (i >= 0) state.payments[i] = payment.copy(status = PaymentStatus.APPROVED)
+                            // Unlock by stable IDs, never by name/title strings.
+                            if (payment.studentId == state.userId &&
+                                state.courses.any { it.id == payment.courseId } &&
+                                !state.enrolled.contains(payment.courseId)
+                            ) state.enrolled.add(payment.courseId)
+                            state.message = "Approve হয়েছে — ${payment.studentName}-এর কোর্স খুলে গেছে (demo)"
                         }
                     }
                 }
@@ -496,24 +590,34 @@ fun AdminPaymentsScreen(state: AppState) {
     }
 }
 
-// ---------- Admin question bank ----------
+// ---------- Admin question bank (structured Mcq: options + answer + tag) ----------
 @Composable
 fun AdminQuestionsScreen(state: AppState) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var addDialog by remember { mutableStateOf(false) }
     var importDialog by remember { mutableStateOf(false) }
     var newQ by remember { mutableStateOf("") }
+    var optA by remember { mutableStateOf("") }
+    var optB by remember { mutableStateOf("") }
+    var optC by remember { mutableStateOf("") }
+    var optD by remember { mutableStateOf("") }
+    var correctIdx by remember { mutableStateOf(0) }
+    var tag by remember { mutableStateOf("ভর্তি") }
+    var explanation by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
     var importText by remember { mutableStateOf("") }
-    val filtered = state.questionBank.filter { query.isBlank() || it.contains(query, true) }
+    val filtered = state.questionBank.filter {
+        query.isBlank() || it.question.contains(query, true) || it.tag.contains(query, true)
+    }
 
     AdminColumn {
-        TopBar("Question Bank", onBack = { state.screen = "adminMore" })
+        TopBar("Question Bank", onBack = { state.goBack("adminMore") })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PrimaryBtn("+ প্রশ্ন যোগ", Modifier.weight(1f)) { addDialog = true }
             GhostBtn("Bulk import", Modifier.weight(1f)) { importDialog = true }
         }
         Spacer(Modifier.height(14.dp))
-        SearchField(query, { query = it }, "প্রশ্ন খুঁজো")
+        SearchField(query, { query = it }, "প্রশ্ন বা tag খুঁজো")
         Spacer(Modifier.height(8.dp))
         Text("মোট ${bnNum(state.questionBank.size)}টি প্রশ্ন (demo)", fontSize = 12.5.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
@@ -522,21 +626,26 @@ fun AdminQuestionsScreen(state: AppState) {
                 Text("কোনো প্রশ্ন পাওয়া যায়নি", fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
             }
         }
-        filtered.forEachIndexed { index, q ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        filtered.forEachIndexed { index, mcq ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(SoftGreen),
+                    Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(SoftGreen),
                     contentAlignment = Alignment.Center
                 ) { Text(bnNum(index + 1), color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(q, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("ভর্তি · MCQ · মাঝারি", fontSize = 12.sp, color = Muted)
+                    Text(mcq.question, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${mcq.tag} · সঠিক: ${listOf("ক", "খ", "গ", "ঘ").getOrElse(mcq.correct) { "?" }}. ${mcq.options.getOrElse(mcq.correct) { "" }}",
+                        fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = {
-                    state.questionBank.remove(q)
+                    state.questionBank.removeAll { it.id == mcq.id }
                     state.message = "প্রশ্ন মুছে ফেলা হলো (demo)"
-                }) { Icon(Icons.Filled.Delete, "Delete", tint = Faint, modifier = Modifier.size(19.dp)) }
+                }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Delete, "Delete question", tint = Faint, modifier = Modifier.size(19.dp))
+                }
             }
             HorizontalDivider(color = Color(0xFFEEF2F0))
         }
@@ -548,19 +657,55 @@ fun AdminQuestionsScreen(state: AppState) {
             onDismissRequest = { addDialog = false },
             title = { Text("নতুন প্রশ্ন") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Field("প্রশ্ন", newQ, { newQ = it }, "প্রশ্ন লিখো", singleLine = false, minLines = 2)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Demo: শুধু প্রশ্নের লেখা save হবে। Option/সঠিক উত্তর/ব্যাখ্যার পুরো editor backend round-এ আসবে।",
-                        color = Muted, fontSize = 12.5.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Field("Option ক", optA, { optA = it }, "প্রথম option")
+                    Spacer(Modifier.height(10.dp))
+                    Field("Option খ", optB, { optB = it }, "দ্বিতীয় option")
+                    Spacer(Modifier.height(10.dp))
+                    Field("Option গ", optC, { optC = it }, "তৃতীয় option")
+                    Spacer(Modifier.height(10.dp))
+                    Field("Option ঘ", optD, { optD = it }, "চতুর্থ option")
+                    Spacer(Modifier.height(12.dp))
+                    Text("সঠিক উত্তর", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF44534C))
+                    Spacer(Modifier.height(7.dp))
+                    ChipRow {
+                        listOf("ক", "খ", "গ", "ঘ").forEachIndexed { i, k ->
+                            Chip(k, correctIdx == i) { correctIdx = i }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Field("Tag / অধ্যায়", tag, { tag = it }, "যেমন: পদার্থ · ভেক্টর")
+                    Spacer(Modifier.height(12.dp))
+                    Field("ব্যাখ্যা", explanation, { explanation = it }, "কেন এই উত্তর সঠিক", singleLine = false, minLines = 2)
+                    formError?.let {
+                        Text(it, color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 10.dp))
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (newQ.trim().length >= 5) {
-                        state.questionBank.add(0, newQ.trim()); newQ = ""; addDialog = false
-                        state.message = "প্রশ্ন যোগ হয়েছে (demo)"
-                    } else state.message = "প্রশ্ন লিখো"
+                    val options = listOf(optA, optB, optC, optD).map { it.trim() }
+                    when {
+                        newQ.trim().length < 5 -> formError = "প্রশ্ন লিখো"
+                        options.any { it.isEmpty() } -> formError = "৪টি option-ই দাও"
+                        options.distinct().size < 4 -> formError = "Option-গুলো আলাদা হতে হবে"
+                        else -> {
+                            state.questionBank.add(0, Mcq(
+                                id = "mcq-" + System.currentTimeMillis(),
+                                question = newQ.trim(),
+                                options = options,
+                                correct = correctIdx,
+                                explanation = explanation.trim().ifBlank { "ব্যাখ্যা পরে যোগ হবে।" },
+                                tag = tag.trim().ifBlank { "ভর্তি" }
+                            ))
+                            newQ = ""; optA = ""; optB = ""; optC = ""; optD = ""
+                            explanation = ""; formError = null; addDialog = false
+                            state.message = "প্রশ্ন যোগ হয়েছে (demo)"
+                        }
+                    }
                 }) { Text("যোগ করো", color = Green, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { addDialog = false }) { Text("বাতিল", color = Muted) } }
@@ -571,20 +716,43 @@ fun AdminQuestionsScreen(state: AppState) {
             onDismissRequest = { importDialog = false },
             title = { Text("Bulk import") },
             text = {
-                Column {
-                    Text("প্রতি লাইনে একটি করে প্রশ্ন বসাও (demo)। Backend round-এ Excel/CSV import আসবে।",
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("প্রতি লাইনে: প্রশ্ন | option ক | option খ | option গ | option ঘ | সঠিক নম্বর (১-৪) | tag",
                         color = Muted, fontSize = 13.5.sp, lineHeight = 20.sp)
                     Spacer(Modifier.height(12.dp))
-                    Field("", importText, { importText = it }, "প্রশ্ন ১\nপ্রশ্ন ২\nপ্রশ্ন ৩", singleLine = false, minLines = 5)
+                    Field("", importText, { importText = it },
+                        "কাজের একক কোনটি? | ওয়াট | নিউটন | জুল | প্যাসকেল | ৩ | পদার্থ",
+                        singleLine = false, minLines = 5)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val lines = importText.lines().map { it.trim() }.filter { it.length >= 5 }
-                    if (lines.isNotEmpty()) {
-                        state.questionBank.addAll(0, lines); importText = ""; importDialog = false
-                        state.message = "${bnNum(lines.size)}টি প্রশ্ন import হলো (demo)"
-                    } else state.message = "কমপক্ষে একটি প্রশ্ন বসাও"
+                    var added = 0; var skipped = 0
+                    val parsed = mutableListOf<Mcq>()
+                    importText.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+                        val parts = line.split("|").map { it.trim() }
+                        val correctNum = parts.getOrNull(5)?.let { asciiDigits(it).toIntOrNull() }
+                        if (parts.size >= 6 && parts[0].length >= 5 &&
+                            parts.subList(1, 5).all { it.isNotEmpty() } &&
+                            correctNum != null && correctNum in 1..4
+                        ) {
+                            parsed.add(Mcq(
+                                id = "mcq-" + System.currentTimeMillis() + "-" + added,
+                                question = parts[0],
+                                options = parts.subList(1, 5),
+                                correct = correctNum - 1,
+                                explanation = "ব্যাখ্যা পরে যোগ হবে।",
+                                tag = parts.getOrNull(6)?.ifBlank { "ভর্তি" } ?: "ভর্তি"
+                            ))
+                            added++
+                        } else skipped++
+                    }
+                    if (parsed.isNotEmpty()) {
+                        state.questionBank.addAll(0, parsed)
+                        importText = ""; importDialog = false
+                        state.message = "${bnNum(added)}টি প্রশ্ন import হলো" +
+                            if (skipped > 0) ", ${bnNum(skipped)}টি লাইন বাদ গেছে (format মেলেনি)" else " (demo)"
+                    } else state.message = "Format মেলেনি — উদাহরণের মতো করে বসাও"
                 }) { Text("Import", color = Green, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { importDialog = false }) { Text("বাতিল", color = Muted) } }
@@ -610,8 +778,8 @@ fun AdminMoreScreen(state: AppState) {
         items.forEach { (item, target) ->
             val (icon, t, d) = item
             Row(
-                Modifier.fillMaxWidth().clickable {
-                    if (target.isNotEmpty()) state.screen = target
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
+                    if (target.isNotEmpty()) state.navigate(target)
                     else infoDialog = t to "এই অংশটা backend round-এ আসবে। Frontend-এ এখন শুধু জায়গা রাখা আছে, যাতে পরে design বদলাতে না হয়।"
                 }.padding(vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -627,10 +795,14 @@ fun AdminMoreScreen(state: AppState) {
             HorizontalDivider(color = Color(0xFFEEF2F0))
         }
         Spacer(Modifier.height(18.dp))
-        GhostBtn("Student side-এ ফিরে যাও", Modifier.fillMaxWidth()) { state.screen = "home" }
+        GhostBtn("Student side-এ ফিরে যাও", Modifier.fillMaxWidth()) { state.replace("home") }
         Spacer(Modifier.height(10.dp))
-        Text("লগআউট", color = Red, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally).clickable { state.screen = "login" }.padding(14.dp))
+        Box(
+            Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(10.dp)).clickable { state.logout() }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("লগআউট", color = Red, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
     }
     infoDialog?.let { (title, body) ->
         AlertDialog(
@@ -642,4 +814,12 @@ fun AdminMoreScreen(state: AppState) {
             }
         )
     }
+}
+
+private fun todayLabelBn(): String {
+    val days = listOf("সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার", "রবিবার")
+    val months = listOf("জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+        "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর")
+    val today = java.time.LocalDate.now()
+    return "${days[today.dayOfWeek.value - 1]}, ${bnNum(today.dayOfMonth)} ${months[today.monthValue - 1]}"
 }
