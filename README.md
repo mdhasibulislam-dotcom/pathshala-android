@@ -10,9 +10,13 @@ Frontend-first project. Kotlin + Jetpack Compose, single activity, manual state 
 ## Demo notes
 - Login is demo only (any valid-looking email/phone + 4+ char password, or OTP button)
 - Video player is a UI demo — no real streaming, and no external link/channel/branding is shown to students; the link field exists only in Admin → Add Class (masked)
-- Payment is a demo bKash/Nagad TrxID flow with pending state; admin approve/reject works locally and unlocks the course
-- MCQ exam has a real countdown timer, answer palette, negative marking (-0.25), computed result + explanations + demo merit list
-- Admin entry: Login screen or Profile → "Admin Panel (demo)"
+- Payment is a demo bKash/Nagad flow (sender number + TrxID) with pending state; admin approve unlocks by student/course ID, reject frees the student to resubmit with a reason shown
+- MCQ exam (including practice) has a real countdown timer with auto-submit, answer palette, NO negative marking (score = correct answers), computed result + explanations + computed demo merit rank
+- Admin entry: Login screen or Profile → "Admin Panel (demo)" — demo only, must be role-gated/removed before release
+- Free-preview classes are flagged (`isFreePreview`); paid classes/PDFs stay locked without enrollment
+- Admin Add Class saves the (masked) video/PDF link on the class item; students never see link/channel
+- State lives in a ViewModel (rotation-safe); navigation/session/exam answers also use rememberSaveable (process-death-safe for essentials). Demo lists/admin additions are in-memory only until backend
+- Gradle wrapper (8.9) is committed; still no CI workflow and no build yet, per owner instruction
 
 ## Structure
 - `MainActivity.kt` — app state, navigation, bottom tabs
