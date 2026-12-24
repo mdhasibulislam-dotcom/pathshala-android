@@ -3,6 +3,8 @@ package com.mdhasibulislam.pathshala
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,14 @@ val Red = Color(0xFFD92D20)
 val Amber = Color(0xFF9A6206)
 val AmberBg = Color(0xFFFDF0DC)
 
+private val coursePalette = listOf(
+    Color(0xFF14532D), Color(0xFF7C4A12), Color(0xFF1D4E6B),
+    Color(0xFF5B3A8E), Color(0xFF0B6E4F), Color(0xFF8E3A3A)
+)
+
+fun courseColor(course: Course): Color =
+    coursePalette[(course.id.hashCode() and Int.MAX_VALUE) % coursePalette.size]
+
 @Composable
 fun Logo(size: Int = 44) {
     Box(
@@ -48,7 +58,7 @@ fun Logo(size: Int = 44) {
 @Composable
 fun PrimaryBtn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Green).clickable { onClick() }
+        modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(Green).clickable { onClick() }
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
@@ -57,7 +67,7 @@ fun PrimaryBtn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit)
 @Composable
 fun GhostBtn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFFCFE0D9), RoundedCornerShape(14.dp))
+        modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, Color(0xFFCFE0D9), RoundedCornerShape(14.dp))
             .background(Color.White).clickable { onClick() }.padding(vertical = 13.dp),
         contentAlignment = Alignment.Center
     ) { Text(text, color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
@@ -73,13 +83,24 @@ fun CardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conten
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(999.dp))
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(999.dp))
             .background(if (selected) Green else Color.White)
             .border(1.dp, if (selected) Green else Color(0xFFDCE5E0), RoundedCornerShape(999.dp))
-            .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
+            .clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(text, color = if (selected) Color.White else Color(0xFF44534C), fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+fun ChipRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
 }
 
 @Composable
@@ -107,7 +128,7 @@ fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, track: Color = C
 fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
+            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, BorderCol, RoundedCornerShape(12.dp))
                 .clickable { onBack() },
             contentAlignment = Alignment.Center
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink, modifier = Modifier.size(18.dp)) }
@@ -144,7 +165,7 @@ fun Field(
             trailingIcon = if (onTogglePassword != null) {
                 {
                     IconButton(onClick = onTogglePassword) {
-                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null, tint = Green)
+                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (showPassword) "Hide" else "Show", tint = Green)
                     }
                 }
             } else null,
@@ -166,7 +187,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) 
         placeholder = { Text(placeholder, color = Faint, fontSize = 15.sp) },
         leadingIcon = { Icon(Icons.Filled.Search, null, tint = Faint) },
         trailingIcon = if (value.isNotEmpty()) {
-            { IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, null, tint = Faint) } }
+            { IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear search", tint = Faint) } }
         } else null,
         singleLine = true, shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
@@ -204,7 +225,7 @@ fun BottomTabs(tabs: List<TabItem>, selected: String, onSelect: (String) -> Unit
             tabs.forEach { tab ->
                 val on = tab.label == selected
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(tab.label) }.padding(vertical = 4.dp),
+                    Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(tab.label) }.padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(tab.icon, tab.label, tint = if (on) Green else Faint, modifier = Modifier.size(22.dp))
@@ -220,8 +241,11 @@ fun BottomTabs(tabs: List<TabItem>, selected: String, onSelect: (String) -> Unit
 fun SectionHead(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-        if (action != null) Text(action, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Green,
-            modifier = Modifier.clickable { onAction?.invoke() }.padding(4.dp))
+        if (action != null) Box(
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                .clickable { onAction?.invoke() }.padding(horizontal = 8.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) { Text(action, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Green) }
     }
 }
 
