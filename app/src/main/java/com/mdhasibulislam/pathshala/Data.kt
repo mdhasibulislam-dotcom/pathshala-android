@@ -117,6 +117,11 @@ data class MeritRow(val rank: Int, val name: String, val score: Int, val me: Boo
 
 const val DEMO_STUDENT_ID = "ST-1042"
 
+// Demo class video source (owner's own long video) carried in the data layer
+// for every demo video class. Admin/data only — never rendered to students;
+// no embed/WebView/link display on the student side.
+const val DEMO_VIDEO_URL = "https://youtu.be/Lx_aDB_ezfU"
+
 val demoCourses = listOf(
     Course("course-physics", "পদার্থবিজ্ঞান ভর্তি ব্যাচ ২০২৭", "আরিফ স্যার", CourseCategory.ADMISSION, 1499, 2500, 4.9, "পদার্থ", "মেয়াদ: ৩১ ডিসেম্বর ২০২৭"),
     Course("course-chemistry", "রসায়ন HSC ফাইনাল রিভিশন", "নুসরাত ম্যাম", CourseCategory.HSC, 999, 1800, 4.9, "রসায়ন", "মেয়াদ: ৩০ জুন ২০২৭"),
@@ -126,20 +131,20 @@ val demoCourses = listOf(
 )
 
 val demoClasses = listOf(
-    ClassItem("cls-phy-1", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ১ · বল ও নিউটনের সূত্র", ClassType.VIDEO, durationSec = 48 * 60, isFreePreview = true),
-    ClassItem("cls-phy-2", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ২ · ভরবেগ ও ঘাত বল", ClassType.VIDEO, durationSec = 52 * 60),
-    ClassItem("cls-phy-3", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ৩ · ঘর্ষণ বল", ClassType.VIDEO, durationSec = 45 * 60),
-    ClassItem("cls-phy-4", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ৪ · কেন্দ্রমুখী বল ও বাঁকা পথে গতি", ClassType.VIDEO, durationSec = 50 * 60, isLive = true, liveScheduleLabel = "আজ রাত ৯টা"),
+    ClassItem("cls-phy-1", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ১ · বল ও নিউটনের সূত্র", ClassType.VIDEO, durationSec = 48 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-phy-2", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ২ · ভরবেগ ও ঘাত বল", ClassType.VIDEO, durationSec = 52 * 60, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-phy-3", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ৩ · ঘর্ষণ বল", ClassType.VIDEO, durationSec = 45 * 60, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-phy-4", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "ক্লাস ৪ · কেন্দ্রমুখী বল ও বাঁকা পথে গতি", ClassType.VIDEO, durationSec = 50 * 60, isLive = true, liveScheduleLabel = "আজ রাত ৯টা", videoUrl = DEMO_VIDEO_URL),
     ClassItem("cls-phy-pdf", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "Lecture sheet · নিউটনীয় বলবিদ্যা", ClassType.PDF, pageCount = 12),
     ClassItem("cls-phy-exam", "course-physics", "অধ্যায় ৩ · নিউটনীয় বলবিদ্যা", "অধ্যায়ভিত্তিক MCQ টেস্ট", ClassType.EXAM, durationSec = 10 * 60, questionCount = 10),
-    ClassItem("cls-phy-5", "course-physics", "অধ্যায় ৪ · কাজ, ক্ষমতা ও শক্তি", "ক্লাস ১ · কাজ ও শক্তির ধারণা", ClassType.VIDEO, durationSec = 46 * 60),
-    ClassItem("cls-chem-1", "course-chemistry", "অধ্যায় ২ · গুণগত রসায়ন", "ক্লাস ১ · পরমাণুর মৌলিক কণিকা", ClassType.VIDEO, teacher = "নুসরাত ম্যাম", durationSec = 55 * 60, isFreePreview = true),
+    ClassItem("cls-phy-5", "course-physics", "অধ্যায় ৪ · কাজ, ক্ষমতা ও শক্তি", "ক্লাস ১ · কাজ ও শক্তির ধারণা", ClassType.VIDEO, durationSec = 46 * 60, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-chem-1", "course-chemistry", "অধ্যায় ২ · গুণগত রসায়ন", "ক্লাস ১ · পরমাণুর মৌলিক কণিকা", ClassType.VIDEO, teacher = "নুসরাত ম্যাম", durationSec = 55 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL),
     ClassItem("cls-chem-pdf", "course-chemistry", "অধ্যায় ২ · গুণগত রসায়ন", "Lecture sheet · গুণগত রসায়ন", ClassType.PDF, teacher = "নুসরাত ম্যাম", pageCount = 10),
-    ClassItem("cls-math-1", "course-math", "অধ্যায় ১ · ম্যাট্রিক্স ও নির্ণায়ক", "ক্লাস ১ · ম্যাট্রিক্সের যোগ-বিয়োগ", ClassType.VIDEO, teacher = "তানভীর স্যার", durationSec = 42 * 60, isFreePreview = true),
+    ClassItem("cls-math-1", "course-math", "অধ্যায় ১ · ম্যাট্রিক্স ও নির্ণায়ক", "ক্লাস ১ · ম্যাট্রিক্সের যোগ-বিয়োগ", ClassType.VIDEO, teacher = "তানভীর স্যার", durationSec = 42 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL),
     ClassItem("cls-math-exam", "course-math", "অধ্যায় ১ · ম্যাট্রিক্স ও নির্ণায়ক", "ম্যাট্রিক্স MCQ সেট ১", ClassType.EXAM, teacher = "তানভীর স্যার", durationSec = 10 * 60, questionCount = 10),
-    ClassItem("cls-bio-1", "course-biology", "অধ্যায় ১ · জীবন পাঠ", "ক্লাস ১ · জীববিজ্ঞানের শাখাসমূহ", ClassType.VIDEO, teacher = "সাদিয়া ম্যাম", durationSec = 38 * 60, isFreePreview = true),
-    ClassItem("cls-vector-1", "course-vector-free", "ভেক্টর · ফ্রি সিরিজ", "ক্লাস ১ · ভেক্টরের ধারণা ও প্রকারভেদ", ClassType.VIDEO, durationSec = 44 * 60, isFreePreview = true),
-    ClassItem("cls-vector-2", "course-vector-free", "ভেক্টর · ফ্রি সিরিজ", "ক্লাস ২ · ডট ও ক্রস গুণন", ClassType.VIDEO, durationSec = 47 * 60, isFreePreview = true)
+    ClassItem("cls-bio-1", "course-biology", "অধ্যায় ১ · জীবন পাঠ", "ক্লাস ১ · জীববিজ্ঞানের শাখাসমূহ", ClassType.VIDEO, teacher = "সাদিয়া ম্যাম", durationSec = 38 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-vector-1", "course-vector-free", "ভেক্টর · ফ্রি সিরিজ", "ক্লাস ১ · ভেক্টরের ধারণা ও প্রকারভেদ", ClassType.VIDEO, durationSec = 44 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL),
+    ClassItem("cls-vector-2", "course-vector-free", "ভেক্টর · ফ্রি সিরিজ", "ক্লাস ২ · ডট ও ক্রস গুণন", ClassType.VIDEO, durationSec = 47 * 60, isFreePreview = true, videoUrl = DEMO_VIDEO_URL)
 )
 
 val demoPayments = listOf(
